@@ -158,7 +158,7 @@
   "issues": {
     "room_unavailable": {
       "title": "ThermoCore: {room} nicht erreichbar",
-      "description": "Temperatursensor oder Heizungs-Schalter von {room} liefert seit mindestens 5 Minuten keinen Wert. Der Raum wird nicht beheizt, bis beide wieder erreichbar sind."
+      "description": "Temperatursensor oder Heizungs-Schalter von {room} liefert seit mindestens 5 Minuten keinen Wert. Ohne Temperatur regelt der Raum nicht automatisch – er lässt sich über „Manuell heizen“ von Hand schalten."
     }
   }
 }

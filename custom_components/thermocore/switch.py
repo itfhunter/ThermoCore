@@ -27,8 +27,10 @@ class TCSwitch(ThermoCoreEntity, SwitchEntity):
 
     @property
     def available(self) -> bool:
-        """'Manuell heizen' ist nur im Handbetrieb bedienbar."""
-        return self._attr != "manual_on" or self.ctrl.manual
+        """'Manuell heizen': im Handbetrieb oder wenn der Temperatursensor fehlt."""
+        if self._attr != "manual_on":
+            return True
+        return self.ctrl.room_manual_allowed(self.ctrl.rooms[self.sid])
 
     @property
     def is_on(self) -> bool:

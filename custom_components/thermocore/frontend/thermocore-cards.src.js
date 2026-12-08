@@ -1,5 +1,5 @@
 /* ThermoCore Dashboard-Karten (de/en, Design dark/light/auto). Icons werden beim Build eingesetzt (__ICONS__). */
-const TC_VERSION = "0.1.3";
+const TC_VERSION = "0.1.4";
 const ICONS = __ICONS__;
 
 const I18N = {

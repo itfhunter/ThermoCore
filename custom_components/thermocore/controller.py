@@ -228,6 +228,10 @@ class ThermoCoreController:
         """Handbetrieb: Räume werden nur per Knopf geschaltet."""
         return self.heating and self.mode == MODE_MANUAL
 
+    def room_manual_allowed(self, r: Room) -> bool:
+        """Raum per Hand schaltbar: im Handbetrieb oder im Winter ohne Messwert."""
+        return self.manual or (self.regulating and r.current is None)
+
     def pump_power(self, p: Pump) -> float | None:
         st = self.hass.states.get(p.power_sensor) if p.power_sensor else None
         try:
@@ -252,7 +256,11 @@ class ThermoCoreController:
             r.current = self._temp(r.sensor)
             self._track_unavailable(r, now)
             prev = r.demand
-            if self.regulating and r.enabled:
+            if self.regulating and r.enabled and r.current is None:
+                # Kein Messwert: Raum bleibt per Hand bedienbar (Knopf "Manuell heizen").
+                r.demand = r.manual_on
+            elif self.regulating and r.enabled:
+                r.manual_on = False  # Messwert wieder da: Regelung übernimmt
                 r.demand = logic.room_demand(r.current, self.room_target(r), self.room_hyst(r), prev)
             elif self.manual and r.enabled:
                 r.demand = r.manual_on

@@ -158,7 +158,7 @@
   "issues": {
     "room_unavailable": {
       "title": "ThermoCore: {room} unavailable",
-      "description": "The temperature sensor or heating switch of {room} has been unavailable for at least 5 minutes. The room won't be heated until both are back."
+      "description": "The temperature sensor or heating switch of {room} has been unavailable for at least 5 minutes. Without a temperature the room isn't regulated automatically – use \"Manual heating\" to switch it by hand."
     }
   }
 }
