@@ -70,6 +70,7 @@ class RoomClimate(ThermoCoreEntity, ClimateEntity):
     def extra_state_attributes(self) -> dict[str, Any]:
         r = self._room
         return {
+            "room": r.name,
             "heat_demand": r.demand,
             "hysteresis": self.ctrl.room_hyst(r),
             "target_overridden": r.ov_target_on,

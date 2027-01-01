@@ -1,5 +1,5 @@
 /* ThermoCore Dashboard-Karten (de/en, Design dark/light/auto). Icons werden beim Build eingesetzt (__ICONS__). */
-const TC_VERSION = "0.1.4";
+const TC_VERSION = "0.1.5";
 const ICONS = __ICONS__;
 
 const I18N = {
@@ -110,6 +110,22 @@ button.unit.open{border-color:var(--tc-accent);box-shadow:0 0 0 1px var(--tc-acc
 
 const ic = (name) => `<span class="ic" style="--m:url('${ICONS[name]}')"></span>`;
 const fmt = (v, d = 1) => (v === undefined || v === null || isNaN(v) ? "–" : Number(v).toFixed(d).replace(".", ","));
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+/* ---------- Raumnamen (gemeinsam für Karten und Editor) ---------- */
+const NAME_SOURCES = ["area", "device", "entity"];
+const customName = (v) => (typeof v === "string" ? v.trim() : "");
+/* automatischer Name: Bereich (Standard), Gerät oder Entität */
+function autoRoomName(hass, id, source) {
+  const ent = hass?.entities?.[id], dev = hass?.devices?.[ent?.device_id], a = hass?.states?.[id]?.attributes || {};
+  const fallback = a.friendly_name || id || "–";
+  if (source === "entity") return fallback;
+  if (source === "device") return dev?.name_by_user || dev?.name || fallback;
+  return hass?.areas?.[ent?.area_id || dev?.area_id]?.name || a.room || fallback;
+}
+/* alle ThermoCore-Raumthermostate */
+const roomIds = (hass) => Object.values(hass?.entities || {})
+  .filter((e) => e.platform === "thermocore" && e.translation_key === "room" && e.entity_id.startsWith("climate.")).map((e) => e.entity_id);
 
 class TCBase extends HTMLElement {
   constructor() { super(); this.attachShadow({ mode: "open" }); this._cfg = {}; }
@@ -139,10 +155,9 @@ class TCBase extends HTMLElement {
     const e = this._tc().find((x) => x.translation_key === key && (!deviceId || x.device_id === deviceId));
     return e?.entity_id;
   }
-  _rooms() {
-    return this._tc().filter((e) => e.translation_key === "room" && e.entity_id.startsWith("climate."))
-      .map((e) => e.entity_id).sort((a, b) => (this._st(a)?.attributes?.friendly_name || a).localeCompare(this._st(b)?.attributes?.friendly_name || b));
-  }
+  _customName() { return this._cfg.name; }
+  _roomName(climateId) { return customName(this._customName(climateId)) || autoRoomName(this._hass, climateId, this._cfg.name_source); }
+  _rooms() { return roomIds(this._hass).sort((a, b) => this._roomName(a).localeCompare(this._roomName(b))); }
   _bind(root) {
     root.querySelectorAll("input.range").forEach((el) => {
       const lbl = el.closest(".sl")?.querySelector(".slv");
@@ -242,7 +257,7 @@ class ThermoCoreControlCard extends TCBase {
         <button class="mbtn ${mo === "manual" ? "on" : ""}" data-act="mode" data-opt="manual" data-id="${mode}">${ic("manual")}${t.manual}</button>
       </div>
       ${pumps.map((p) => { const s = this._st(p.entity_id), run = s?.state === "on", w = s?.attributes?.power;
-        return `<div class="tile row pump ${run ? "on" : ""}">${ic("pump")}<div><div class="lbl">${s?.attributes?.friendly_name || t.pump}</div>
+        return `<div class="tile row pump ${run ? "on" : ""}">${ic("pump")}<div><div class="lbl">${esc(s?.attributes?.friendly_name || t.pump)}</div>
         <div class="muted">${w !== undefined ? `${Math.round(w)} W` : ""}</div></div>
         <span class="badge ${run ? "run" : ""}">${s?.state === "unavailable" ? t.error : run ? t.running : t.standby}</span></div>`; }).join("")}`;
   }
@@ -265,7 +280,7 @@ class ThermoCoreControlCard extends TCBase {
 /* ---------- Karte 2: Raumthermostat ---------- */
 function roomHTML(card, climateId, cfg) {
   const t = card.t, s = card._st(climateId);
-  if (!s) return `<div class="card">${t.noEntity}: ${climateId || "–"}</div>`;
+  if (!s) return `<div class="card">${t.noEntity}: ${esc(climateId || "–")}</div>`;
   const dev = card._hass.entities?.[climateId]?.device_id;
   const k = (key) => card._byKey(key, dev);
   const a = s.attributes || {}, off = s.state === "off", unav = s.state === "unavailable";
@@ -286,7 +301,7 @@ function roomHTML(card, climateId, cfg) {
   };
   return `<div class="card ${a.hvac_action === "heating" && !off ? "selected" : ""}">
     <div class="room-head" style="color:${a.hvac_action === "heating" && !off ? "var(--tc-heat)" : "var(--tc-text)"}">${ic("radiator")}
-      <span class="name" style="color:var(--tc-text)">${a.friendly_name || climateId}</span>${badge}</div>
+      <span class="name" style="color:var(--tc-text)">${esc(card._roomName(climateId))}</span>${badge}</div>
     <div class="temps"><span>${t.actual}: <b>${fmt(a.current_temperature)} °C</b></span><span class="muted">|</span><span>${t.target}: <b>${fmt(a.temperature)} °C</b></span></div>
     ${cfg.show_overrides ? ovRow(t.ovTarget, "override_target", "target_override") + ovRow(t.ovHyst, "override_hysteresis", "hysteresis_override") : ""}
     ${cfg.show_start_stop ? `<div class="seg wide startstop"><button class="${off ? "" : "on"}" data-act="hvac" data-opt="heat" data-id="${climateId}">${t.active}</button><button class="${off ? "on" : ""}" data-act="hvac" data-opt="off" data-id="${climateId}">${t.stop}</button></div>` : ""}
@@ -324,6 +339,7 @@ class ThermoCoreRoomCard extends TCBase {
 class ThermoCoreOverviewCard extends TCBase {
   static getStubConfig() { return { show_overrides: true, show_start_stop: true, theme: "dark" }; }
   getCardSize() { return 12; }
+  _customName(climateId) { return this._cfg.names?.[climateId]; }
   _render() {
     if (!this._hass) return;
     this._theme();
@@ -340,10 +356,14 @@ class ThermoCoreOverviewCard extends TCBase {
 const ED_I18N = {
   de: { entity: "Raum (ThermoCore-Thermostat)", show_overrides: "Overrides anzeigen (Soll / Hysterese)",
         show_start_stop: "Aktiv / Stopp anzeigen", theme: "Design", language: "Sprache",
-        dark: "Dunkel", light: "Hell", auto: "Automatisch (HA-Design)", lang_auto: "Automatisch (HA-Sprache)" },
+        dark: "Dunkel", light: "Hell", auto: "Automatisch (HA-Design)", lang_auto: "Automatisch (HA-Sprache)",
+        name_source: "Raumname aus", src_area: "Bereich (Raum)", src_device: "Gerätename", src_entity: "Entitätsname",
+        name: "Eigener Name (optional)", names: "Eigene Raumnamen" },
   en: { entity: "Room (ThermoCore thermostat)", show_overrides: "Show overrides (target / hysteresis)",
         show_start_stop: "Show active / stop", theme: "Theme", language: "Language",
-        dark: "Dark", light: "Light", auto: "Automatic (HA theme)", lang_auto: "Automatic (HA language)" },
+        dark: "Dark", light: "Light", auto: "Automatic (HA theme)", lang_auto: "Automatic (HA language)",
+        name_source: "Room name from", src_area: "Area (room)", src_device: "Device name", src_entity: "Entity name",
+        name: "Custom name (optional)", names: "Custom room names" },
 };
 
 async function ensureHaForm() {
@@ -360,10 +380,18 @@ class TCEditor extends HTMLElement {
   setConfig(cfg) { this._cfg = { ...cfg }; this._render(); }
   set hass(h) { this._hass = h; this._render(); }
   get _t() { const l = (this._hass?.locale?.language || this._hass?.language || "en").slice(0, 2); return ED_I18N[l] || ED_I18N.en; }
+  /* Räume für die Namensfelder, sortiert nach automatischem Namen */
+  _namedRooms() {
+    const name = (id) => autoRoomName(this._hass, id, this._cfg.name_source);
+    return roomIds(this._hass).sort((a, b) => name(a).localeCompare(name(b)));
+  }
   _schema() {
     const t = this._t, fields = this.constructor.fields;
     const all = {
       entity: { name: "entity", required: true, selector: { entity: { domain: "climate", integration: "thermocore" } } },
+      name_source: { name: "name_source", selector: { select: { mode: "dropdown", options: NAME_SOURCES.map((v) => ({ value: v, label: t[`src_${v}`] })) } } },
+      name: { name: "name", selector: { text: {} } },
+      names: { type: "expandable", flatten: true, name: "", title: t.names, schema: this._namedRooms().map((id) => ({ name: `name:${id}`, selector: { text: {} } })) },
       show_overrides: { name: "show_overrides", selector: { boolean: {} } },
       show_start_stop: { name: "show_start_stop", selector: { boolean: {} } },
       theme: { name: "theme", selector: { select: { mode: "dropdown", options: [
@@ -371,7 +399,7 @@ class TCEditor extends HTMLElement {
       language: { name: "language", selector: { select: { mode: "dropdown", options: [
         { value: "auto", label: t.lang_auto }, { value: "de", label: "Deutsch" }, { value: "en", label: "English" }] } } },
     };
-    return fields.map((f) => all[f]);
+    return fields.map((f) => all[f]).filter((s) => s.type !== "expandable" || s.schema.length);
   }
   async _render() {
     if (!this._hass || !this._cfg) return;
@@ -383,7 +411,15 @@ class TCEditor extends HTMLElement {
         e.stopPropagation();
         const fields = this.constructor.fields, v = e.detail.value || {};
         const cfg = { ...this._cfg };
-        for (const f of fields) if (v[f] !== undefined) cfg[f] = v[f];
+        for (const f of fields) if (f !== "name" && f !== "names" && v[f] !== undefined) cfg[f] = v[f];
+        /* Namen nicht trimmen (Leerzeichen beim Tippen); leeres Feld entfernt den Schlüssel */
+        if (fields.includes("name")) { if (v.name) cfg.name = v.name; else delete cfg.name; }
+        if (fields.includes("names")) {
+          const names = { ...cfg.names };
+          for (const id of this._namedRooms()) if (v[`name:${id}`]) names[id] = v[`name:${id}`]; else delete names[id];
+          if (Object.keys(names).length) cfg.names = names; else delete cfg.names;
+        }
+        if (cfg.name_source === "area") delete cfg.name_source;
         if (!cfg.language || cfg.language === "auto") delete cfg.language;
         this._cfg = cfg;
         this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: cfg }, bubbles: true, composed: true }));
@@ -392,16 +428,22 @@ class TCEditor extends HTMLElement {
     }
     const defaults = { theme: "dark", show_overrides: true, show_start_stop: true, language: "auto" };
     const d = {};
-    for (const f of this.constructor.fields) d[f] = this._cfg[f] ?? defaults[f];
+    for (const f of this.constructor.fields) if (f !== "name" && f !== "names") d[f] = this._cfg[f] ?? defaults[f];
+    if (this.constructor.fields.includes("name_source") && !NAME_SOURCES.includes(d.name_source)) d.name_source = "area";
+    if (this.constructor.fields.includes("name")) d.name = typeof this._cfg.name === "string" ? this._cfg.name : "";
+    if (this.constructor.fields.includes("names")) for (const id of this._namedRooms()) {
+      const n = this._cfg.names?.[id]; d[`name:${id}`] = typeof n === "string" ? n : "";
+    }
     this._form.hass = this._hass;
     this._form.data = d;
     this._form.schema = this._schema();
-    this._form.computeLabel = (sch) => this._t[sch.name] || sch.name;
+    this._form.computeLabel = (sch) => sch.name.startsWith("name:")
+      ? autoRoomName(this._hass, sch.name.slice(5), this._cfg.name_source) : this._t[sch.name] || sch.name;
   }
 }
 class TCControlEditor extends TCEditor { static fields = ["theme", "language"]; }
-class TCRoomEditor extends TCEditor { static fields = ["entity", "show_overrides", "show_start_stop", "theme", "language"]; }
-class TCOverviewEditor extends TCEditor { static fields = ["show_overrides", "show_start_stop", "theme", "language"]; }
+class TCRoomEditor extends TCEditor { static fields = ["entity", "name_source", "name", "show_overrides", "show_start_stop", "theme", "language"]; }
+class TCOverviewEditor extends TCEditor { static fields = ["name_source", "names", "show_overrides", "show_start_stop", "theme", "language"]; }
 for (const [tag, cls] of [["thermocore-control-card-editor", TCControlEditor], ["thermocore-room-card-editor", TCRoomEditor], ["thermocore-overview-card-editor", TCOverviewEditor]]) {
   customElements.get(tag) || customElements.define(tag, cls);
 }

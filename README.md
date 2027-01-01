@@ -46,6 +46,25 @@ show_overrides: true
 show_start_stop: true
 ```
 
+### Room names / Raumnamen
+
+**DE** · Standardmäßig zeigen die Karten den HA-Bereich als Raumnamen. `name_source` ändert die Quelle: `area` (Standard), `device` (Gerätename) oder `entity` (Entitätsname). Eigene Namen: `name` in der Raumkarte, `names` (Entität → Name) in der Übersicht. Alles auch im visuellen Editor einstellbar.
+
+**EN** · By default the cards show the HA area as the room name. `name_source` changes the source: `area` (default), `device` (device name) or `entity` (entity name). Custom names: `name` on the room card, `names` (entity → name) on the overview card. All of this is also available in the visual editor.
+
+```yaml
+type: custom:thermocore-room-card
+entity: climate.example_room_thermostat
+name: Example room           # optional
+```
+
+```yaml
+type: custom:thermocore-overview-card
+name_source: device          # area | device | entity
+names:                       # optional
+  climate.example_room_thermostat: Example room
+```
+
 ## For other integrations
 
 Each room fires `thermocore_room_demand` (`room_id`, `name`, `demand`, `target`, `current`, `api_version`) when its heat demand changes, and the room `climate` entity exposes `heat_demand` as attribute.

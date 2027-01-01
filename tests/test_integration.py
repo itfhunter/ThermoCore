@@ -67,6 +67,7 @@ async def test_entities_created_for_cards(hass, calls):
     climate = hass.states.get(_eid(hass, "room", "r1"))
     assert climate.attributes["current_temperature"] == 20.0
     assert climate.attributes["temperature"] == 21.0
+    assert climate.attributes["room"] == "Example room"
 
 
 async def test_cold_room_opens_valve_and_starts_pump(hass, calls):

@@ -55,7 +55,7 @@ Karten finden alles über `hass.entities` mit `platform == "thermocore"` + `tran
 - Je Pumpe ein Gerät: `binary_sensor` `pump_running` (Attribut `power` in W optional, aus verknüpftem Leistungssensor)
 - Je Raum ein Gerät: `climate` `room` (current_temperature, temperature, hvac_mode `heat|off`, hvac_action `heating|idle|off`) · `switch` `override_target` · `number` `target_override` · `switch` `override_hysteresis` · `number` `hysteresis_override`
 - Aktiv/Stopp = `climate.set_hvac_mode` heat/off
-- Karten-Konfig: Karte 1 `{theme}` · Karte 2 `{entity, show_overrides, show_start_stop, theme}` · Karte 3 `{show_overrides, show_start_stop, theme}` · `theme`: dark|light|auto · optional `language`: de|en
+- Karten-Konfig: Karte 1 `{theme}` · Karte 2 `{entity, name_source, name, show_overrides, show_start_stop, theme}` · Karte 3 `{name_source, names, show_overrides, show_start_stop, theme}` · `name_source`: area (Standard)|device|entity · `names`: {entity_id: Name} · `theme`: dark|light|auto · optional `language`: de|en
 
 ### Icons
 Von Hunter geliefert, liegen in `assets/icons/` (PNG): radiator_red/white, minus(_circle_blue), plus(_circle_blue), power_blue/white, pump_grey/yellow, summer, winter, thermometer_blue, manual, home.
@@ -127,6 +127,7 @@ Liegt in HA: 8 Raum-Automationen per Blueprint `claude/heizung.yaml`, min_max-Sc
   - Manuell: keine Temperaturregelung; je Raum Schalter `manual_heat` („Manuell heizen“, nur im Handbetrieb verfügbar). Karte: Status-Feld wird Knopf (Hand-Symbol). Ventil an/aus, Pumpe mit Vorlauf/Nachlauf, aus nur wenn kein anderer Raum sie braucht. Wechsel Winter→Manuell: heizende Räume bleiben an. Manuell verlassen: Handschaltungen vergessen.
   - Sommer / Heizung aus: beim Wechsel EINMAL alles aus, danach komplett tot (kein Schalten, kein Failsafe). Nach HA-Neustart im Sommer keine Abschaltung.
   - 27 Tests grün (u. a. zwei Räume an einer Pumpe im Handbetrieb).
+- **v0.1.5 (noch nicht veröffentlicht):** Ursache: Karten zeigten `friendly_name` der Raum-Entität → bei umbenannten Geräten (alle „Thermostat“) überall gleich. Lösung: Standard = HA-Bereichsname, Ersatz Attribut `room` (neu an `climate`) → friendly_name → Entity-ID. Optionen: `name_source` (area|device|entity), `name` (Raumkarte), `names` (Übersicht); alles im Editor (de/en). Namen HTML-escaped. Übersicht sortiert nach angezeigtem Namen.
 - Offene Frage an Hunter: deutsche Bezeichnung „Hysterese“ → „Schaltdifferenz“ umbenennen?
 - **Playbook offen:** HA-Playbook konnte nicht aktualisiert werden (PC-Shell startete nicht, Projektkopie „Local AI“ in diesem Projekt nicht erreichbar). Nachholen: ThermoCore, Dashboard `dashboard-thermocore`, Beobachtungsmodus parallel zu den 11 alten Heizungs-Automationen.
 
